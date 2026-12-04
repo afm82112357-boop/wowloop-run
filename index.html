@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>WOWLOOP RUN</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d22;color:#fff;font-family:system-ui,Arial}
+body{display:flex;align-items:center;justify-content:center}
+#wrap{width:min(100vw,900px);height:min(100dvh,650px);position:relative;background:linear-gradient(#101c48,#34215d 68%,#10172c);overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action: manipulation}
+.hud{position:absolute;inset:12px 14px auto;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none;font-weight:800;text-shadow:0 2px 8px #000;flex-wrap:wrap}
+.pill{background:#071026bb;border:1px solid #ffffff35;border-radius:999px;padding:7px 12px;font-size:14px}
+#panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;background:#05091bb8}
+.card{max-width:440px;width:100%;text-align:center;background:#101936ed;border:1px solid #ffffff30;border-radius:24px;padding:26px 22px;box-shadow:0 18px 70px #0008}
+h1{font-size:clamp(32px,8vw,54px);line-height:1;margin:0 0 8px;color:#ffe66d;letter-spacing:1px}
+p{color:#e2e8ff;line-height:1.5;margin:12px 0 20px}
+button{border:0;border-radius:999px;background:linear-gradient(90deg,#ffcf4a,#ff8c42);color:#17152b;font-size:18px;font-weight:900;padding:13px 28px;cursor:pointer}
+#soundToggle{pointer-events:auto;background:#18264dcc;color:#fff;border:1px solid #ffffff55;font-size:13px;padding:8px 11px;border-radius:999px}
+#subscribe{display:block;text-decoration:none;border-radius:999px;background:#e62117;color:white;font-size:16px;font-weight:900;padding:13px 18px;margin:0 auto 12px;max-width:290px;box-shadow:0 5px 18px #e6211755}
+.small{font-size:12px;color:#aab8e7;margin-top:14px}
+#hint{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#e8eaffaa;font-size:12px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="game" width="900" height="650" aria-label="WOWLOOP RUN game"></canvas>
+<div class="hud"><div class="pill">⭐ SCORE: <span id="score">0</span></div><div class="pill">🪙 <span id="coins">0</span></div><div class="pill">🏆 BEST: <span id="best">0</span></div><button id="soundToggle" type="button">🔊 SOUND: ON</button></div>
+<div id="panel">
+  <div class="card">
+    <h1>WOWLOOP<br>RUN</h1>
+    <p id="message">Run, jump and collect coins!<br>Tap the screen or press SPACE to jump.</p>
+    <a id="subscribe" href="https://www.youtube.com/@wowloopzone" target="_blank" rel="noopener noreferrer">▶ SUBSCRIBE TO WOWLOOP</a>
+    <button id="start">🎮 PLAY GAME</button>
+    <div class="small">Subscribe is optional · Play is free</div>
+    <div class="small">A tiny original game made for WOWLOOP</div>
+  </div>
+</div>
+<div id="hint">TAP / SPACE = JUMP</div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),coinsEl=document.getElementById('coins'),bestEl=document.getElementById('best');
+const panel=document.getElementById('panel'),message=document.getElementById('message'),startBtn=document.getElementById('start'),soundBtn=document.getElementById('soundToggle');
+let soundOn=true,audioCtx=null;
+function beep(freq=520,duration=.09,wave='sine',volume=.045){if(!soundOn)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type=wave;osc.frequency.value=freq;gain.gain.setValueAtTime(volume,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);osc.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+duration)}catch(e){}}
+soundBtn.addEventListener('click',()=>{soundOn=!soundOn;soundBtn.textContent=soundOn?'🔊 SOUND: ON':'🔇 SOUND: OFF';if(soundOn)beep(660,.1)});
+let state='ready',player,obstacles,coins,score,coinCount,speed,frame,best=0,ground=535;
+try{best=Number(localStorage.getItem('wowloopBest')||0)}catch(e){}
+bestEl.textContent=best;
+function reset(){
+ player={x:145,y:ground-58,w:44,h:58,vy:0,onGround:true};
+ obstacles=[];coins=[];score=0;coinCount=0;speed=6;frame=0;
+ scoreEl.textContent='0';coinsEl.textContent='0';
+}
+function jump(){if(state==='ready'||state==='over')return;if(player.onGround){player.vy=-17;player.onGround=false;beep(430,.08,'square',.025)}}
+function start(){reset();state='play';panel.style.display='none';}
+startBtn.addEventListener('click',start);
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();if(state==='play')jump()});
+window.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(state==='play')jump();else start()}});
+function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function draw(){
+ const g=ctx.createLinearGradient(0,0,0,650);g.addColorStop(0,'#101c48');g.addColorStop(1,'#482b70');ctx.fillStyle=g;ctx.fillRect(0,0,900,650);
+ // stars
+ for(let i=0;i<55;i++){let x=(i*173+frame*.18)%900,y=(i*79)%390;ctx.fillStyle=i%3?'#ffffff66':'#ffe99b';ctx.fillRect(x,y,3,3)}
+ // distant hills
+ ctx.fillStyle='#252b62';ctx.beginPath();ctx.moveTo(0,470);for(let x=0;x<=900;x+=90)ctx.lineTo(x,420+Math.sin(x*.018+frame*.003)*35);ctx.lineTo(900,560);ctx.lineTo(0,560);ctx.fill();
+ // ground
+ ctx.fillStyle='#151d3d';ctx.fillRect(0,ground,900,115);
+ ctx.fillStyle='#6ce6d0';ctx.fillRect(0,ground,900,7);
+ for(let x=-(frame*speed*.6)%70;x<900;x+=70)rounded(x,ground+28,34,6,3,'#ffffff25');
+ // decorative glowing moon
+ ctx.fillStyle='#ffe9a8';ctx.beginPath();ctx.arc(740,115,38,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#ffdc8a22';ctx.beginPath();ctx.arc(740,115,56,0,Math.PI*2);ctx.fill();
+ // coins
+ coins.forEach(c=>{ctx.save();ctx.translate(c.x,c.y);ctx.fillStyle='#ffd84e';ctx.beginPath();ctx.ellipse(0,0,11,15,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff1a8';ctx.lineWidth=3;ctx.stroke();ctx.restore()});
+ // obstacles
+ obstacles.forEach(o=>{rounded(o.x,o.y,o.w,o.h,8,'#ff657d');rounded(o.x+7,o.y+7,o.w-14,8,4,'#ffc0cb');});
+ // player shadow and character
+ ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(player.x+22,ground+2,29,7,0,0,Math.PI*2);ctx.fill();
+ rounded(player.x,player.y,player.w,player.h,13,'#6be7ff');
+ rounded(player.x+8,player.y+9,28,20,8,'#fff');
+ ctx.fillStyle='#1b2750';ctx.beginPath();ctx.arc(player.x+17,player.y+19,3,0,7);ctx.arc(player.x+29,player.y+19,3,0,7);ctx.fill();
+ rounded(player.x+10,player.y+39,24,8,4,'#ffcf4a');
+}
+function endGame(){
+ beep(170,.28,'sawtooth',.035);state='over';best=Math.max(best,Math.floor(score));try{localStorage.setItem('wowloopBest',best)}catch(e){}
+ bestEl.textContent=best;message.innerHTML=`Game over!<br>Your score: <b>${Math.floor(score)}</b> · Coins: <b>${coinCount}</b><br>Try again and beat your record!`;
+ startBtn.textContent='PLAY AGAIN';panel.style.display='flex';
+}
+function update(){
+ if(state==='play'){
+  frame++;score+=.12;speed=Math.min(11,6+score/90);
+  if(frame%Math.max(48,Math.floor(92-score/5))===0)obstacles.push({x:930,y:ground-42,w:34+Math.random()*22,h:42});
+  if(frame%82===0)coins.push({x:940,y:ground-95-Math.random()*65});
+  player.vy+=.78;player.y+=player.vy;
+  if(player.y+player.h>=ground){player.y=ground-player.h;player.vy=0;player.onGround=true}
+  obstacles.forEach(o=>o.x-=speed);coins.forEach(c=>c.x-=speed);
+  obstacles=obstacles.filter(o=>o.x+o.w>0);coins=coins.filter(c=>c.x>-20);
+  for(const o of obstacles){if(player.x+player.w-7>o.x+5&&player.x+7<o.x+o.w-5&&player.y+player.h-5>o.y+5){endGame();break}}
+  coins=coins.filter(c=>{if(Math.abs((player.x+22)-c.x)<25&&Math.abs((player.y+25)-c.y)<35){coinCount++;coinsEl.textContent=coinCount;score+=5;beep(880,.08,'sine',.04);return false}return true});
+  scoreEl.textContent=Math.floor(score);
+ }
+ draw();requestAnimationFrame(update);
+}
+reset();update();
+})();
+</script>
+</body>
+</html>
